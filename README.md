@@ -4,7 +4,7 @@ Construí en **Databricks (PySpark y Delta Lake)** un pipeline que audita la cal
 
 El código completo, con sus resultados, está en el notebook [`Auditoria_Calidad_Datos_Medallion.ipynb`](Auditoria_Calidad_Datos_Medallion.ipynb).
 
-**🔄 Evolución del Proyecto:** Evolucioné este motor de reglas de PySpark/Databricks hacia una arquitectura modular en producción utilizando **dbt Core, DuckDB, Apache Airflow, GitHub Actions (CI/CD) y Docker** 👉 **[Ver mi repositorio dbt-medallion-peru-compras](https://github.com/Erick2511xd/dbt-medallion-peru-compras)**.
+**🔄 Evolución del Proyecto:** Evolucioné este motor de reglas de PySpark/Databricks hacia una arquitectura modular utilizando **dbt Core, DuckDB, Apache Airflow, GitHub Actions (CI/CD) y Docker** 👉 **[Ver mi repositorio dbt-medallion-peru-compras](https://github.com/Erick2511xd/dbt-medallion-peru-compras)**.
 
 ## Resultado en una línea
 Audité las 17,623 órdenes con 4 reglas de calidad y **no encontré incumplimientos**. Para comprobar que mi motor de reglas funciona, inyecté 759 anomalías controladas y **detectó el 100%**.
