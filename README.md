@@ -4,7 +4,7 @@ Pipeline **End-to-End** de ingeniería y calidad de datos construido en **Databr
 
 El proyecto responde a una pregunta crítica de negocio y cumplimiento público: **¿Podemos confiar en los datos abiertos de compras públicas antes de tomar decisiones gerenciales?**
 
-> **Evolución del Ecosistema:** Este proyecto en PySpark/Databricks también fue evolucionado hacia un stack moderno de Analytics Engineering con **dbt Core, DuckDB, Apache Airflow, Docker y GitHub Actions (CI/CD)** en el repositorio [dbt-medallion-peru-compras](https://github.com/Erick2511xd/dbt-medallion-peru-compras).
+> **Evolución del Ecosistema:** Este proyecto en PySpark/Databricks también fue evolucionado hacia un stack moderno de Analytics Engineering con **dbt Core, DuckDB, Apache Airflow, Docker y GitHub Actions (CI/CD)** en el repositorio (https://github.com/Erick2511xd/dbt-medallion-peru-compras).
 
 ---
 
