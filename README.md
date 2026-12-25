@@ -107,7 +107,7 @@ Además documenta tablas y la columna `motivos_rechazo` en Unity Catalog con `CO
 
 ## Orquestación, Quality Gate y evidencias
 
-El Job `Job_Auditoria_Peru_Compras` corre en cómputo Serverless con cuatro tareas en este orden: `01_bronze` → `02_silver` → `04_controls` → `03_gold`. Tiene programación diaria a las **06:00 (America/Lima)** y correo automático ante fallos (`On failure`).
+El Job `Job_Auditoria_Peru_Compras` corre en cómputo Serverless con cuatro tareas en este orden: `01_bronze` → `02_silver` → `04_controls` → `03_gold`. Tiene programación diaria configurada a las **06:00 (America/Lima)**, actualmente **pausada** porque la fuente es un corte histórico fijo, y correo automático ante fallos (`On failure`).
 
 El parámetro `sufijo_entorno` define **qué tabla de cuarentena evalúa el Quality Gate**: vacío para los datos reales o `_test` para la prueba negativa. La inyección de anomalías ocurre siempre en `02_silver`, en tablas separadas con sufijo `_test`, sin tocar las tablas reales.
 
@@ -123,15 +123,20 @@ Sobre los 17,623 registros reales, 0 quedan en cuarentena (0.00%). El gate aprue
 Con las 759 anomalías inyectadas (RUC inválidos, montos negativos y fechas incoherentes; 4.31% del lote), la tasa supera el umbral de 2.00%. `04_controls` lanza un `ValueError`, `03_gold` queda en `Upstream failed` y llega el correo de alerta.
 
 ![Grafo de bloqueo](images/05_job_run_failed_gate.png)
+
 ![Detalle del error](images/04_quality_gate_error_detail.png)
+
 ![Alerta por correo](images/03_email_alert_databricks.png)
+
+*El asunto del correo muestra el ID del Job (362188790195290) como "Untitled"; es el mismo Job de las capturas anteriores.*
+
 ![Historial de corridas](images/02_job_runs_history.png)
 
 ---
 
 ## Decisiones de diseño y limitaciones
 
-* **La programación diaria es una simulación.** Los archivos son un corte histórico fijo; cada corrida procesa los mismos datos. La programación demuestra orquestación y alertas, no ingesta de datos nuevos.
+* **La programación diaria es una simulación y está pausada.** Los archivos son un corte histórico fijo; cada corrida procesaría los mismos datos. Dejé el schedule configurado para demostrar la orquestación y lo pausé para no ejecutar el Job sin necesidad. Las corridas que muestro las lancé manualmente.
 * **Umbral del Quality Gate (2.00%).** Es un valor inicial que elegí entre lo observado: 0.00% en datos reales y 4.31% en la prueba negativa. No proviene de un estándar. En un uso real se acordaría con el área usuaria.
 * **El gate nunca se disparó con datos reales.** La fuente real tuvo 0% de cuarentena; el bloqueo solo se comprobó con anomalías inyectadas.
 * **Tolerancia de redondeo (S/ 0.10).** Medí la mayor diferencia `|SUB_TOTAL + IGV − TOTAL|` en los 17,623 registros: **9.3 × 10⁻¹⁰** (ruido de coma flotante, o sea cero a nivel de céntimo). Mantengo S/ 0.10 como margen conservador ante futuros cortes que pudieran traer redondeos distintos; con esta fuente podría bajarse a S/ 0.01 sin generar falsos positivos.
