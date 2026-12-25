@@ -1,72 +1,79 @@
-# Auditoría Automatizada de Calidad de Datos y Arquitectura Medallion – PERÚ COMPRAS
+# 🛡️ Auditoría de Calidad de Datos, Gobierno y Observabilidad — PERÚ COMPRAS
 
-Construí en **Databricks (PySpark y Delta Lake)** un pipeline que audita la calidad de **17,623 órdenes de compra reales** de los Catálogos Electrónicos de PERÚ COMPRAS (periodos 2026-08 a 2026-10), publicadas en la Plataforma Nacional de Datos Abiertos del Perú.
+Pipeline End-to-End de ingeniería y calidad de datos construido en Databricks (Serverless) bajo la arquitectura Medallion (Bronze → Silver / Quarantine → Quality Gate → Gold) y alineado al marco DAMA-DMBOK2.
+El proyecto responde a una pregunta crítica de negocio y cumplimiento público: ¿Podemos confiar en los datos abiertos de compras públicas antes de tomar decisiones gerenciales?
+Evolución del Ecosistema: Este proyecto en PySpark/Databricks también fue evolucionado hacia un stack moderno de Analytics Engineering con dbt Core, DuckDB, Apache Airflow, Docker y GitHub Actions (CI/CD) en el repositorio dbt-medallion-peru-compras.
 
-El código completo, con sus resultados, está en el notebook [`Auditoria_Calidad_Datos_Medallion.ipynb`](Auditoria_Calidad_Datos_Medallion.ipynb).
+Arquitectura del Pipeline
 
-**🔄 Evolución del Proyecto:** Evolucioné este motor de reglas de PySpark/Databricks hacia una arquitectura modular utilizando **dbt Core, DuckDB, Apache Airflow, GitHub Actions (CI/CD) y Docker** 👉 **[Ver mi repositorio dbt-medallion-peru-compras](https://github.com/Erick2511xd/dbt-medallion-peru-compras)**.
+Mostrar el código
+Descargar diagrama en formato SVG
 
-## Resultado en una línea
-Audité las 17,623 órdenes con 4 reglas de calidad y **no encontré incumplimientos**. Para comprobar que mi motor de reglas funciona, inyecté 759 anomalías controladas y **detectó el 100%**.
+Decisiones Arquitectónicas
 
-## Arquitectura del flujo (Medallion + Quarantine)
-1. **Bronze (`bronze_peru_compras`):** cargué los archivos crudos desde Unity Catalog Volumes sin inferir el esquema, para no perder registros corruptos. Estandaricé los encabezados (sin tildes) y agregué metadatos de trazabilidad (`fecha_auditoria` y `archivo_origen`).
-2. **Motor de reglas de calidad (basado en DAMA-DMBOK2):** definí 4 reglas. Cada registro guarda una lista (`ARRAY`) con todas las que incumple:
-   * **Unicidad:** órdenes electrónicas repetidas o nulas.
-   * **Validez de RUC:** 11 dígitos que empiezan con 10 o 20 (el RUC de la entidad solo con 20). Valido el formato, no el dígito verificador.
-   * **Consistencia financiera:** `SUB_TOTAL + IGV = TOTAL` con tolerancia de S/ 0.10, y monto mayor a cero.
-   * **Integridad temporal:** `FECHA_ULTIMO_ESTADO` no puede ser anterior a `FECHA_FORMALIZACION`.
-3. **Silver y Quarantine:** los registros que cumplen todas las reglas pasan a Silver, con los tipos de datos estandarizados. Los que incumplen alguna van a Quarantine con sus motivos de rechazo, y el pipeline no se detiene.
-4. **Gold:** generé un resumen de la corrida real, un scorecard de anomalías por regla y un scorecard de la prueba negativa.
-5. **Gobierno en Unity Catalog:** documenté las tablas y columnas con `COMMENT ON TABLE` y `ALTER COLUMN`, y marqué las tablas de prueba como tales.
 
-![Metadatos en Unity Catalog](unity_catalog_metadatos.png)
+Dimensión	Elección	Justificación técnica y de negocio
+Procesamiento
+	Batch	PERÚ COMPRAS publica cortes mensuales consolidados en archivos planos (no streaming). Un flujo batch programado responde exactamente a la cadencia de la fuente sin consumir cómputo continuo.
+Arquitectura
+	Lakehouse	Uso de Databricks con Delta Lake y Unity Catalog, permitiendo ingestar archivos crudos en Volumes, aplicar validaciones complejas en PySpark y gobernar metadatos en una sola plataforma.
+Formato de datos
+	CSV → Delta (Parquet)	Lectura directa desde CSV (ISO-8859-1, separador ;) en Landing y almacenamiento columnar en Delta Lake a partir de Bronze para garantizar transacciones ACID, tipado estricto y evolución de esquema.
+Estrategia de carga
+	Full Load (overwrite)	Para un volumen consolidado de 17,623 registros, la recarga completa en Delta es atómica, idempotente y garantiza que cualquier actualización en las reglas de auditoría se aplique uniformemente sin complejidad innecesaria de MERGE.
 
-## Resultados
+Decisiones ArquitectónicasExportar a Hojas de cálculo
 
-### Corrida real (datos sin modificar)
-| Capa | Registros |
-|---|---|
-| Auditados (Bronze) | 17,623 |
-| Silver (aprobados) | 17,623 |
-| Quarantine (observados) | 0 |
+Fuente de Datos y Granularidad
 
-La fuente pública cumple las 4 reglas que definí.
+• Portal: Datos Abiertos de PERÚ COMPRAS (Órdenes de Compra Electrónicas formalizadas en Catálogos Electrónicos).
+• Período: Corte consolidado de 3 meses (agosto a octubre de 2026).
+• Volumen: 17,623 registros consolidados.
+• Granularidad: Cada fila representa una línea/ítem adjudicado dentro de una Orden Electrónica (ORDEN_ELECTRONICA), con información de la entidad compradora, proveedor, montos financieros (SUB_TOTAL, IGV, TOTAL) y fechas de formalización y estado.
 
-### Prueba negativa (anomalías inyectadas)
-Para validar el motor, modifiqué registros reales de forma determinística (ordenados por `ORDEN_ELECTRONICA`) en tres campos: RUC del proveedor (cada 50 filas), TOTAL (cada 65) y fecha de último estado (cada 80).
+Estructura del Repositorio
 
-| Dato | Valor |
-|---|---|
-| Anomalías esperadas (por conteo) | 759 |
-| Anomalías detectadas por el motor | 759 |
-| Detección | 100% |
+Mostrar el código
+Descargar diagrama en formato SVG
 
-Detalle por regla (sale de `gold_scorecard_prueba_negativa`):
+Reglas de Calidad Implementadas (Marco DAMA-DMBOK2)
 
-| Regla | Registros detectados |
-|---|---|
-| RUC de proveedor inválido | 352 |
-| Inconsistencia financiera | 271 |
-| Fecha inconsistente | 220 |
+El motor de calidad en 02_silver evalúa cada registro sin eliminar datos en silencio. Si una fila incumple una o más reglas, se aísla en quarantine_peru_compras con el arreglo motivos_rechazo para Análisis de Causa Raíz (RCA):
+1. Unicidad (Identificador de Orden): Detecta registros con ORDEN_ELECTRONICA nula o duplicada (ORDEN_DUPLICADA_O_NULA).
+2. Validez Tributaria (Formato RUC Perú): Verifica mediante expresiones regulares que RUC_PROVEEDOR cumpla el patrón de 11 dígitos iniciando en 10 o 20 (^(10|20)\d{9}$), y que RUC_ENTIDAD corresponda a una entidad pública iniciando en 20 (^20\d{9}$).
+3. Consistencia Financiera: Verifica que TOTAL sea numérico y mayor a cero, y que SUB_TOTAL + IGV coincida con TOTAL dentro de una tolerancia de S/ 0.10 por redondeo decimal (INCONSISTENCIA_FINANCIERA).
+4. Integridad Temporal: Valida que FECHA_FORMALIZACION y FECHA_ULTIMO_ESTADO sean fechas válidas y que el último estado no sea anterior a la fecha de formalización (FECHA_INCONSISTENTE).
 
-Algunos registros incumplen más de una regla a la vez, por eso la suma (843) es mayor que los 759 registros únicos.
+Orquestación, Quality Gate y Evidencias de Observabilidad
 
-![Resultado de la prueba negativa](resultado_prueba_negativa.png)
+El flujo está orquestado mediante Databricks Workflows (Job_Auditoria_Peru_Compras) con cómputo Serverless y un parámetro de ejecución (sufijo_entorno) que permite alternar entre datos reales ("") y pruebas de estrés ("_test").
 
-Guardé los resultados de la prueba en tablas separadas (`*_test`) para no mezclarlos con los datos reales.
+1. Arquitectura y Programación del Job
 
-## Limitaciones
-* Mis reglas validan formato y coherencia interna. No verifican el dígito verificador del RUC ni comparan los datos con otra fuente.
-* Que la fuente salga limpia significa que cumple estas 4 reglas, no que esté libre de cualquier error.
-* No probé la regla de duplicados con errores inyectados. En los datos reales no había duplicados.
-* La carga es completa (`overwrite`), no incremental.
+Configurado con dependencias secuenciales (01_bronze → 02_silver → 04_controls → 03_gold), programación diaria a las 06:00 AM (America/Lima) y notificación automática por correo ante fallos (On failure).
 
-## Cómo reproducirlo
-1. Descargué los archivos mensuales de órdenes de compra desde la Plataforma Nacional de Datos Abiertos y los subí a un Volume de Unity Catalog (`/Volumes/workspace/default/peru_compras/`).
-2. Importé el notebook en Databricks y lo ejecuté de arriba hacia abajo.
+2. Corrida Productiva Exitosa (Datos Reales)
 
-## Tecnologías
-* **Plataforma y procesamiento:** Databricks (Free Edition), PySpark, Delta Lake, Unity Catalog.
-* **Enfoque:** arquitectura Medallion, Data Quality Gate, Negative Testing, DAMA-DMBOK2.
-* **Fuente de datos:** Plataforma Nacional de Datos Abiertos del Perú, Central de Compras Públicas (PERÚ COMPRAS).
+Al ejecutar el Job sobre los 17,623 registros reales, el 100% cumple las reglas de negocio (0.00% en cuarentena). El Quality Gate aprueba el lote y habilita la escritura en la capa Gold.
+
+3. Prueba Negativa y Bloqueo Preventivo (_test)
+
+Para validar la observabilidad, se ejecutó el Job con sufijo_entorno = _test inyectando 759 anomalías controladas (RUC inválidos, montos negativos y fechas incoherentes), equivalentes al 4.31% del lote.
+Al superar el umbral permitido del 2.00%, 04_controls lanza un ValueError, bloquea automáticamente la ejecución de 03_gold (Skipped) para evitar contaminar los reportes ejecutivos y dispara la alerta por correo electrónico:
+
+Decisiones de Diseño y Limitaciones Conocidas
+
+• Simulación productiva del Schedule: Dado que los archivos de PERÚ COMPRAS corresponden a un corte histórico fijo (3 meses), la programación diaria a las 06:00 AM funciona como demostración de orquestación automatizada en entorno productivo.
+• Umbral de cuarentena parametrizable (2.00%): Definido como límite inicial de tolerancia para detener el pipeline ante fallos sistémicos; ajustable según acuerdos de nivel de servicio (SLA) con el área usuaria.
+• Validación sintáctica de RUC: La regla valida longitud y prefijos legales (10/20) mediante regex, pero no calcula el dígito verificador módulo 11 ni consulta el padrón activo/habido en el padrón de SUNAT.
+• Tolerancia de redondeo (S/ 0.10): Margen definido para absorber diferencias por redondeo decimal entre ítems y totales facturados sin generar falsos positivos.
+• Identificador interno en notificaciones: En las notificaciones de Databricks Free Edition, el asunto del correo muestra el ID numérico interno del Job asociado al flujo Job_Auditoria_Peru_Compras.
+
+Cómo Reproducir el Proyecto
+
+1. Subir los archivos fuente: Cargar los CSV de PERÚ COMPRAS en un Volume de Unity Catalog (/Volumes/workspace/default/peru_compras/).
+2. Importar los notebooks: Subir la carpeta notebooks/ (01_bronze, 02_silver, 03_gold, 04_controls) al Workspace de Databricks.
+3. Configurar el Workflow: Crear un Job en Jobs & Pipelines encadenando las 4 tareas en el orden 01_bronze → 02_silver → 04_controls → 03_gold y activar alertas On failure.
+4. Probar ambos escenarios:
+	• Ejecutar Run now (sin parámetros) para validar la corrida limpia en verde.
+	• Ejecutar Run now with different parameters con sufijo_entorno = _test para validar el disparo del Quality Gate y el bloqueo de Gold.
