@@ -1,10 +1,22 @@
 # 🛡️ Auditoría de Calidad de Datos, Gobierno y Observabilidad — PERÚ COMPRAS
 
-Pipeline **End-to-End** de ingeniería y calidad de datos construido en **Databricks (Serverless)** bajo la **arquitectura Medallion** (`Bronze` → `Silver` / `Quarantine` → `Quality Gate` → `Gold`) y alineado al marco **DAMA-DMBOK2**.
+Pipeline de ingeniería y calidad de datos construido en **Databricks (Serverless)** con **arquitectura Medallion** (`Bronze` → `Silver` / `Quarantine` → `Quality Gate` → `Gold`). Las reglas de calidad se basan en dimensiones de calidad del marco **DAMA-DMBOK2** (unicidad, validez, consistencia, integridad temporal).
 
-El proyecto responde a una pregunta crítica de negocio y cumplimiento público: **¿Podemos confiar en los datos abiertos de compras públicas antes de tomar decisiones gerenciales?**
+El proyecto responde a una pregunta de negocio y cumplimiento público: **¿podemos confiar en los datos abiertos de compras públicas antes de tomar decisiones gerenciales?**
 
-> **Evolución del Ecosistema:** Este proyecto en PySpark/Databricks también fue evolucionado hacia un stack moderno de Analytics Engineering con **dbt Core, DuckDB, Apache Airflow, Docker y GitHub Actions (CI/CD)** en el repositorio (https://github.com/Erick2511xd/dbt-medallion-peru-compras).
+> **Evolución del ecosistema:** este mismo caso también lo reconstruí con **dbt Core, DuckDB, Apache Airflow (probado en local) y GitHub Actions (CI)** en el repositorio https://github.com/Erick2511xd/dbt-medallion-peru-compras.
+
+---
+
+## Resultados en una mirada
+
+| Prueba | Resultado |
+| :--- | :--- |
+| Datos reales (ago–oct 2026) | **17,623** órdenes auditadas, **0** incumplen las 4 reglas (0.00%) |
+| Prueba negativa (anomalías inyectadas por mí) | **759** anomalías esperadas, **759** detectadas (4.31% del lote) |
+| Quality Gate con umbral de 2.00% | Aprueba el lote real; **detiene el Job** y bloquea `03_gold` en la prueba negativa |
+
+> **Cómo leer el 100% de detección:** las 759 anomalías las inyecté yo con reglas conocidas, por lo que esta prueba demuestra que el motor de reglas y la alerta funcionan. No demuestra que los datos reales estén libres de otros tipos de error que no cubrí.
 
 ---
 
@@ -14,119 +26,126 @@ El proyecto responde a una pregunta crítica de negocio y cumplimiento público:
 Landing (Volume CSV)
        │
        ▼
-[ 01_bronze ] ──► workspace.default.bronze_peru_compras (Inmutable + Metadatos de auditoría)
+[ 01_bronze ] ──► workspace.default.bronze_peru_compras
+       │          (copia fiel del origen + metadatos de auditoría; se reescribe en cada corrida)
+       ▼
+[ 02_silver ] ──► Motor de 4 reglas de calidad
+       ├──► Válidos   ──► silver_peru_compras (17,623 registros reales)
+       └──► Inválidos ──► quarantine_peru_compras (aislamiento + motivos_rechazo)
+       │      (siempre genera también las tablas de prueba silver_/quarantine_ + sufijo "_test")
+       ▼
+[ 04_controls ] ──► Quality Gate (umbral máximo de cuarentena: 2.00%)
+       ├──► tasa <= 2.00% ──► aprueba y habilita Gold
+       └──► tasa >  2.00% ──► falla controlada (ValueError), 03_gold queda omitido y llega alerta por correo
        │
        ▼
-[ 02_silver ] ──► Motor de 4 Reglas DAMA-DMBOK2
-       ├──► Válidos   ──► workspace.default.silver_peru_compras (17,623 registros reales)
-       └──► Inválidos ──► workspace.default.quarantine_peru_compras (Aislamiento + motivos_rechazo)
-       │
-       ▼
-[ 04_controls ] ──► Quality Gate / Circuit Breaker (Umbral máximo de cuarentena: 2.00%)
-       ├──► Si tasa <= 2.00% ──► Aprueba y habilita capa Gold
-       └──► Si tasa >  2.00% ──► Falla controlada (ValueError), bloquea Gold (Skipped) y alerta por correo
-       │
-       ▼
-[ 03_gold ] ──► Scorecards ejecutivos + Gobierno de Metadatos en Unity Catalog
+[ 03_gold ] ──► Scorecards de calidad + metadatos en Unity Catalog
 ```
 
-### Decisiones Arquitectónicas
+### Decisiones arquitectónicas
 
-| Dimensión | Elección | Justificación técnica y de negocio |
+| Dimensión | Elección | Por qué |
 | :--- | :--- | :--- |
-| **Procesamiento** | **Batch** | PERÚ COMPRAS publica cortes mensuales consolidados en archivos planos (no streaming). Un flujo batch programado responde exactamente a la cadencia de la fuente sin consumir cómputo continuo. |
-| **Arquitectura** | **Lakehouse** | Uso de Databricks con **Delta Lake** y **Unity Catalog**, permitiendo ingestar archivos crudos en *Volumes*, aplicar validaciones complejas en PySpark y gobernar metadatos en una sola plataforma. |
-| **Formato de datos** | **CSV → Delta (Parquet)** | Lectura directa desde CSV (`ISO-8859-1`, separador `;`) en Landing y almacenamiento columnar en **Delta Lake** a partir de Bronze para garantizar transacciones ACID, tipado estricto y evolución de esquema. |
-| **Estrategia de carga** | **Full Load (`overwrite`)** | Para un volumen consolidado de **17,623 registros**, la recarga completa en Delta es atómica, idempotente y garantiza que cualquier actualización en las reglas de auditoría se aplique uniformemente sin complejidad innecesaria de `MERGE`. |
+| **Procesamiento** | Batch | La fuente publica cortes mensuales en archivos planos; no hay flujo continuo que justifique streaming. |
+| **Plataforma** | Lakehouse (Databricks, Delta Lake, Unity Catalog) | Permite ingerir archivos en Volumes, validar con PySpark y documentar metadatos en un solo lugar. |
+| **Formato** | CSV (`ISO-8859-1`, separador `;`) → Delta | Delta aporta transacciones ACID y esquema controlado a partir de Bronze. |
+| **Carga** | Full load (`overwrite`) | Con 17,623 registros, recargar todo es simple, repetible y aplica cualquier cambio de reglas a todo el lote. No usé `MERGE` porque no hay carga incremental real. Con un volumen mayor o archivos nuevos cada día, esta decisión se revisa. |
 
 ---
 
-## Fuente de Datos y Granularidad
+## Fuente de datos y granularidad
 
-* **Portal:** Datos Abiertos de **PERÚ COMPRAS** (Órdenes de Compra Electrónicas formalizadas en Catálogos Electrónicos).
-* **Período:** Corte consolidado de 3 meses (**agosto a octubre de 2026**).
-* **Volumen:** **17,623 registros** consolidados.
-* **Granularidad:** Cada fila representa **una línea/ítem adjudicado dentro de una Orden Electrónica** (`ORDEN_ELECTRONICA`), con información de la entidad compradora, proveedor, montos financieros (`SUB_TOTAL`, `IGV`, `TOTAL`) y fechas de formalización y estado.
+* **Portal:** Plataforma Nacional de Datos Abiertos del Perú, conjunto [Órdenes de compra realizadas a través de los Catálogos Electrónicos — Central de Compras](https://www.datosabiertos.gob.pe/dataset/%C3%B3rdenes-de-compra-realizadas-trav%C3%A9s-de-los-cat%C3%A1logos-electr%C3%B3nicos-central-de-compras) (PERÚ COMPRAS).
+* **Período:** corte de 3 meses (agosto a octubre de 2026), tres archivos mensuales.
+* **Volumen:** 17,623 registros.
+* **Granularidad (verificada):** una fila por orden electrónica. El conteo de filas (17,623) coincide con el de `ORDEN_ELECTRONICA` distintas (17,623), por lo que cada orden aparece una sola vez. Cada fila trae entidad compradora, proveedor, montos (`SUB_TOTAL`, `IGV`, `TOTAL`) y fechas de formalización y último estado.
 
 ---
 
-## Estructura del Repositorio
+## Estructura del repositorio
 
 ```text
 auditoria-calidad-datos-peru-compras/
 ├── notebooks/
-│   ├── 01_bronze.py                      # Ingesta cruda desde Volume y trazabilidad de origen
-│   ├── 02_silver.py                      # Motor de reglas DAMA, bifurcación Silver/Quarantine y entorno _test
-│   ├── 03_gold.py                        # Scorecards de calidad y documentación en Unity Catalog
-│   └── 04_controls.py                    # Quality Gate parametrizable (Circuit Breaker)
+│   ├── 01_bronze.py        # Ingesta desde Volume + trazabilidad de origen
+│   ├── 02_silver.py        # Reglas de calidad, Silver/Quarantine y tablas de prueba _test
+│   ├── 03_gold.py          # Scorecards de calidad + documentación en Unity Catalog
+│   └── 04_controls.py      # Quality Gate parametrizable
 ├── images/
-│   ├── 01_job_architecture_schedule.png  # Corrida productiva exitosa (4 tareas en verde)
-│   ├── 02_job_runs_history.png           # Historial comparativo de corridas (verde vs. fallo controlado)
-│   ├── 03_email_alert_databricks.png     # Alerta nativa enviada por correo con bloqueo downstream
-│   ├── 04_quality_gate_error_detail.png  # Detalle del ValueError al superar umbral del 2%
-│   ├── 05_job_run_failed_gate.png        # Grafo de bloqueo: 04_controls falla y omite 03_gold
-│   └── 06_job_schedule_config.png        # Configuración del Workflow, Schedule diario y notificaciones
-├── Auditoria_Calidad_Datos_Medallion.ipynb  # Versión v1 original (monolítica, conservada como referencia)
+│   ├── 01_job_architecture_schedule.png  # Corrida con datos reales (4 tareas en verde)
+│   ├── 02_job_runs_history.png           # Historial: corrida verde vs. fallo controlado
+│   ├── 03_email_alert_databricks.png     # Alerta por correo
+│   ├── 04_quality_gate_error_detail.png  # Detalle del ValueError (umbral 2%)
+│   ├── 05_job_run_failed_gate.png        # 04_controls falla y 03_gold queda omitido
+│   └── 06_job_schedule_config.png        # Configuración del Job, schedule y notificaciones
+├── Auditoria_Calidad_Datos_Medallion.ipynb   # Versión 1 (monolítica), conservada como referencia
 └── README.md
 ```
 
 ---
 
-## Reglas de Calidad Implementadas (Marco DAMA-DMBOK2)
+## Reglas de calidad (`02_silver`)
 
-El motor de calidad en `02_silver` evalúa cada registro sin eliminar datos en silencio. Si una fila incumple una o más reglas, se aísla en `quarantine_peru_compras` con el arreglo `motivos_rechazo` para Análisis de Causa Raíz (RCA):
+El motor no descarta registros en silencio: cada fila que incumple una o más reglas va a `quarantine_peru_compras` con la lista `motivos_rechazo` para análisis de causa raíz.
 
-1. **Unicidad (Identificador de Orden):** Detecta registros con `ORDEN_ELECTRONICA` nula o duplicada (`ORDEN_DUPLICADA_O_NULA`).
-2. **Validez Tributaria (Formato RUC Perú):** Verifica mediante expresiones regulares que `RUC_PROVEEDOR` cumpla el patrón de 11 dígitos iniciando en `10` o `20` (`^(10|20)\d{9}$`), y que `RUC_ENTIDAD` corresponda a una entidad pública iniciando en `20` (`^20\d{9}$`).
-3. **Consistencia Financiera:** Verifica que `TOTAL` sea numérico y mayor a cero, y que `SUB_TOTAL + IGV` coincida con `TOTAL` dentro de una tolerancia de **S/ 0.10** por redondeo decimal (`INCONSISTENCIA_FINANCIERA`).
-4. **Integridad Temporal:** Valida que `FECHA_FORMALIZACION` y `FECHA_ULTIMO_ESTADO` sean fechas válidas y que el último estado no sea anterior a la fecha de formalización (`FECHA_INCONSISTENTE`).
+1. **Unicidad:** `ORDEN_ELECTRONICA` nula o repetida (`ORDEN_DUPLICADA_O_NULA`).
+2. **Validez de RUC (formato):** `RUC_PROVEEDOR` con 11 dígitos que inicien en `10` o `20`; `RUC_ENTIDAD` con 11 dígitos que inicien en `20` (`RUC_PROVEEDOR_INVALIDO`, `RUC_ENTIDAD_INVALIDO`).
+3. **Consistencia financiera:** `TOTAL` mayor a cero y `SUB_TOTAL + IGV` igual a `TOTAL` con tolerancia de S/ 0.10 (`INCONSISTENCIA_FINANCIERA`).
+4. **Integridad temporal:** fechas válidas y `FECHA_ULTIMO_ESTADO` no anterior a `FECHA_FORMALIZACION` (`FECHA_INCONSISTENTE`).
 
----
+## Capa Gold (`03_gold`)
 
-## Orquestación, Quality Gate y Evidencias de Observabilidad
+| Tabla | Contenido |
+| :--- | :--- |
+| `gold_resumen_calidad_peru_compras` | Auditados, aprobados y observados de la corrida real |
+| `gold_scorecard_calidad_peru_compras` | Registros y monto (S/) por regla incumplida, datos reales (vacío si no hay incumplimientos) |
+| `gold_scorecard_prueba_negativa` | Lo mismo para las anomalías inyectadas, usando el monto real (`TOTAL_REAL`) |
 
-El flujo está orquestado mediante **Databricks Workflows (`Job_Auditoria_Peru_Compras`)** con cómputo Serverless y un parámetro de ejecución (`sufijo_entorno`) que permite alternar entre datos reales (`""`) y pruebas de estrés (`"_test"`).
-
-### 1. Arquitectura y Programación del Job
-Configurado con dependencias secuenciales (`01_bronze` → `02_silver` → `04_controls` → `03_gold`), programación diaria a las **06:00 AM (`America/Lima`)** y notificación automática por correo ante fallos (`On failure`).
-
-![Arquitectura y Schedule del Job](images/06_job_schedule_config.png)
-
-### 2. Corrida Productiva Exitosa (Datos Reales)
-Al ejecutar el Job sobre los **17,623 registros reales**, el 100% cumple las reglas de negocio (`0.00%` en cuarentena). El `Quality Gate` aprueba el lote y habilita la escritura en la capa `Gold`.
-
-![Corrida Exitosa](images/01_job_architecture_schedule.png)
-
-### 3. Prueba Negativa y Bloqueo Preventivo (`_test`)
-Para validar la observabilidad, se ejecutó el Job con `sufijo_entorno = _test` inyectando **759 anomalías controladas** (RUC inválidos, montos negativos y fechas incoherentes), equivalentes al **4.31%** del lote.
-
-Al superar el umbral permitido del **2.00%**, `04_controls` lanza un `ValueError`, **bloquea automáticamente la ejecución de `03_gold` (`Skipped`)** para evitar contaminar los reportes ejecutivos y dispara la alerta por correo electrónico:
-
-![Grafo de Bloqueo Quality Gate](images/05_job_run_failed_gate.png)
-
-![Detalle del Error Quality Gate](images/04_quality_gate_error_detail.png)
-
-![Alerta por Correo Databricks](images/03_email_alert_databricks.png)
-
-![Historial de Corridas](images/02_job_runs_history.png)
+Además documenta tablas y la columna `motivos_rechazo` en Unity Catalog con `COMMENT`.
 
 ---
 
-## Decisiones de Diseño y Limitaciones Conocidas
+## Orquestación, Quality Gate y evidencias
 
-* **Simulación productiva del Schedule:** Dado que los archivos de PERÚ COMPRAS corresponden a un corte histórico fijo (3 meses), la programación diaria a las 06:00 AM funciona como demostración de orquestación automatizada en entorno productivo.
-* **Umbral de cuarentena parametrizable (2.00%):** Definido como límite inicial de tolerancia para detener el pipeline ante fallos sistémicos; ajustable según acuerdos de nivel de servicio (SLA) con el área usuaria.
-* **Validación sintáctica de RUC:** La regla valida longitud y prefijos legales (`10`/`20`) mediante regex, pero no calcula el dígito verificador módulo 11 ni consulta el estado activo/habido en el padrón de SUNAT.
-* **Tolerancia de redondeo (S/ 0.10):** Margen definido para absorber diferencias por redondeo decimal entre ítems y totales facturados sin generar falsos positivos.
-* **Identificador interno en notificaciones:** En las notificaciones de Databricks Free Edition, el asunto del correo muestra el ID numérico interno del Job asociado al flujo `Job_Auditoria_Peru_Compras`.
+El Job `Job_Auditoria_Peru_Compras` corre en cómputo Serverless con cuatro tareas en este orden: `01_bronze` → `02_silver` → `04_controls` → `03_gold`. Tiene programación diaria a las **06:00 (America/Lima)** y correo automático ante fallos (`On failure`).
+
+El parámetro `sufijo_entorno` define **qué tabla de cuarentena evalúa el Quality Gate**: vacío para los datos reales o `_test` para la prueba negativa. La inyección de anomalías ocurre siempre en `02_silver`, en tablas separadas con sufijo `_test`, sin tocar las tablas reales.
+
+### 1. Configuración del Job
+![Configuración del Job](images/06_job_schedule_config.png)
+
+### 2. Corrida con datos reales
+Sobre los 17,623 registros reales, 0 quedan en cuarentena (0.00%). El gate aprueba y `03_gold` se ejecuta.
+
+![Corrida exitosa](images/01_job_architecture_schedule.png)
+
+### 3. Prueba negativa (`sufijo_entorno = _test`)
+Con las 759 anomalías inyectadas (RUC inválidos, montos negativos y fechas incoherentes; 4.31% del lote), la tasa supera el umbral de 2.00%. `04_controls` lanza un `ValueError`, `03_gold` queda en `Upstream failed` y llega el correo de alerta.
+
+![Grafo de bloqueo](images/05_job_run_failed_gate.png)
+![Detalle del error](images/04_quality_gate_error_detail.png)
+![Alerta por correo](images/03_email_alert_databricks.png)
+![Historial de corridas](images/02_job_runs_history.png)
 
 ---
 
-## Cómo Reproducir el Proyecto
+## Decisiones de diseño y limitaciones
 
-1. **Subir los archivos fuente:** Cargar los CSV de PERÚ COMPRAS en un Volume de Unity Catalog (`/Volumes/workspace/default/peru_compras/`).
-2. **Importar los notebooks:** Subir la carpeta `notebooks/` (`01_bronze`, `02_silver`, `03_gold`, `04_controls`) al Workspace de Databricks.
-3. **Configurar el Workflow:** Crear un Job en **Jobs & Pipelines** encadenando las 4 tareas en el orden `01_bronze` → `02_silver` → `04_controls` → `03_gold` y activar alertas `On failure`.
-4. **Probar ambos escenarios:**
-   * Ejecutar **Run now** (sin parámetros) para validar la corrida limpia en verde.
-   * Ejecutar **Run now with different parameters** con `sufijo_entorno = _test` para validar el disparo del *Quality Gate* y el bloqueo de `Gold`.
+* **La programación diaria es una simulación.** Los archivos son un corte histórico fijo; cada corrida procesa los mismos datos. La programación demuestra orquestación y alertas, no ingesta de datos nuevos.
+* **Umbral del Quality Gate (2.00%).** Es un valor inicial que elegí entre lo observado: 0.00% en datos reales y 4.31% en la prueba negativa. No proviene de un estándar. En un uso real se acordaría con el área usuaria.
+* **El gate nunca se disparó con datos reales.** La fuente real tuvo 0% de cuarentena; el bloqueo solo se comprobó con anomalías inyectadas.
+* **Tolerancia de redondeo (S/ 0.10).** Medí la mayor diferencia `|SUB_TOTAL + IGV − TOTAL|` en los 17,623 registros: **9.3 × 10⁻¹⁰** (ruido de coma flotante, o sea cero a nivel de céntimo). Mantengo S/ 0.10 como margen conservador ante futuros cortes que pudieran traer redondeos distintos; con esta fuente podría bajarse a S/ 0.01 sin generar falsos positivos.
+* **Validación sintáctica de RUC.** Valida longitud y prefijos (`10`/`20`) con regex. No calcula el dígito verificador (módulo 11) ni consulta el padrón de SUNAT.
+* **Sin prueba de duplicados.** La prueba negativa inyecta RUC, montos y fechas; no inyecta órdenes duplicadas, así que la regla de unicidad no se probó con casos negativos.
+* **Carga completa.** No es incremental (ver decisiones arquitectónicas).
+
+---
+
+## Cómo reproducir
+
+1. Descargar los CSV del portal y cargarlos en un Volume de Unity Catalog (`/Volumes/workspace/default/peru_compras/`).
+2. Importar `notebooks/` al Workspace de Databricks.
+3. Crear un Job con las 4 tareas en el orden `01_bronze` → `02_silver` → `04_controls` → `03_gold`, agregar el parámetro `sufijo_entorno` y activar alertas `On failure`.
+4. Probar los dos escenarios:
+   * **Run now** sin parámetros: corrida verde con datos reales.
+   * **Run now with different parameters** con `sufijo_entorno = _test`: el gate falla y `03_gold` queda omitido.
