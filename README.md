@@ -1,4 +1,4 @@
-# 🛡️ Auditoría de Calidad de Datos, Gobierno y Observabilidad — PERÚ COMPRAS
+# 🛡️ Auditoría de Calidad de Datos en Databricks: Medallion, Quality Gate y Observabilidad — PERÚ COMPRAS
 
 Pipeline de ingeniería y calidad de datos construido en **Databricks (Serverless)** con **arquitectura Medallion** (`Bronze` → `Silver` / `Quarantine` → `Quality Gate` → `Gold`). Las reglas de calidad se basan en dimensiones de calidad del marco **DAMA-DMBOK2** (unicidad, validez, consistencia, integridad temporal).
 
