@@ -4,7 +4,7 @@ Pipeline de ingeniería y calidad de datos construido en **Databricks (Serverles
 
 El proyecto responde a una pregunta de negocio y cumplimiento público: **¿podemos confiar en los datos abiertos de compras públicas antes de tomar decisiones gerenciales?**
 
-> **Evolución del ecosistema:** este mismo caso también lo reconstruí con **dbt Core, DuckDB, Apache Airflow (probado en local), Docker y GitHub Actions (CI)** en el repositorio https://github.com/Erick2511xd/dbt-medallion-peru-compras.
+> **Evolución del ecosistema:** este mismo caso también lo reconstruí con **dbt Core, DuckDB, Apache Airflow (probado en local), Docker y GitHub Actions (CI)** en [dbt-medallion-peru-compras](https://github.com/Erick2511xd/dbt-medallion-peru-compras), y como pipeline ETL en Python con pandas, DuckDB y pytest en [ingesta-peru-compras-python](https://github.com/Erick2511xd/ingesta-peru-compras-python).
 
 ---
 
