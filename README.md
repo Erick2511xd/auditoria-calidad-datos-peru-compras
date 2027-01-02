@@ -78,7 +78,7 @@ auditoria-calidad-datos-peru-compras/
 │   ├── 04_quality_gate_error_detail.png  # Detalle del ValueError (umbral 2%)
 │   ├── 05_job_run_failed_gate.png        # 04_controls falla y 03_gold queda omitido
 │   ├── 06_job_schedule_config.png        # Configuración del Job, schedule y notificaciones
-│   └── 07_gold_quarantine_dashboard.png  # Scorecard visual de cuarentena por regla
+│   └── 07_dashboard_cuarentena_test.png  # Cuarentena por regla (prueba con anomalías inyectadas)
 ├── Auditoria_Calidad_Datos_Medallion.ipynb   # Versión 1 (monolítica), conservada como referencia
 └── README.md
 ```
@@ -134,13 +134,13 @@ Con las 958 anomalías inyectadas (RUC inválidos, montos negativos, fechas inco
 ![Historial de corridas](images/02_job_runs_history.png)
 
 ### 4. Scorecard de cuarentena por regla
-Desglose de las **1,438 infracciones acumuladas** sobre los 958 registros únicos aislados en `quarantine_peru_compras_test` (un mismo registro puede incumplir más de una regla simultáneamente):
+Desglose de las **1,438 infracciones acumuladas** sobre los 958 registros únicos aislados en `quarantine_peru_compras_test` (un mismo registro puede incumplir más de una regla simultáneamente). Es el resultado de la prueba con anomalías inyectadas, no de los datos reales:
 * `INCONSISTENCIA_FINANCIERA`: **472**
 * `RUC_PROVEEDOR_INVALIDO`: **381**
 * `FECHA_INCONSISTENTE`: **293**
 * `ORDEN_DUPLICADA_O_NULA`: **292**
 
-![Cuarentena por regla](images/07_gold_quarantine_dashboard.png)
+![Cuarentena por regla (prueba con anomalías inyectadas)](images/07_dashboard_cuarentena_test.png)
 
 ---
 
