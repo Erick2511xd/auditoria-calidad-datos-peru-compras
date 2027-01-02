@@ -13,7 +13,7 @@ El proyecto responde a una pregunta de negocio y cumplimiento público: **¿pode
 | Prueba | Resultado |
 | :--- | :--- |
 | Datos reales (ago–oct 2026) | **17,623** órdenes auditadas, **0** incumplen las 4 reglas (0.00%) |
-| Prueba negativa (anomalías inyectadas por mí) | **958** anomalías esperadas, **958** detectadas (5.44% del lote) |
+| Prueba negativa (anomalías inyectadas por mí) | **958** anomalías esperadas, **958** detectadas (5.44% sobre los 17,623 registros de Bronze) |
 | Quality Gate con umbral de 2.00% | Aprueba el lote real; **detiene el Job** y bloquea `03_gold` en la prueba negativa |
 
 > **Cómo leer el 100% de detección:** las 958 anomalías las inyecté yo con reglas conocidas, por lo que esta prueba demuestra que el motor de reglas y la alerta funcionan. No demuestra que los datos reales estén libres de otros tipos de error que no cubrí.
@@ -121,7 +121,7 @@ Sobre los 17,623 registros reales, 0 quedan en cuarentena (0.00%). El gate aprue
 ![Corrida exitosa](images/01_job_architecture_schedule.png)
 
 ### 3. Prueba negativa (`sufijo_entorno = _test`)
-Con las 958 anomalías inyectadas (RUC inválidos, montos negativos, fechas incoherentes y órdenes duplicadas; **5.44%** del lote), la tasa supera el umbral de 2.00%. `04_controls` lanza un `ValueError`, `03_gold` queda en `Upstream failed` y llega el correo de alerta.
+Con las 958 anomalías inyectadas (RUC inválidos, montos negativos, fechas incoherentes y órdenes duplicadas; **5.44%** sobre los 17,623 registros de Bronze), la tasa supera el umbral de 2.00%. `04_controls` lanza un `ValueError`, `03_gold` queda en `Upstream failed` y llega el correo de alerta.
 
 ![Grafo de bloqueo](images/05_job_run_failed_gate.png)
 
