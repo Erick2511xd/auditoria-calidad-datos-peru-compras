@@ -13,10 +13,10 @@ El proyecto responde a una pregunta de negocio y cumplimiento público: **¿pode
 | Prueba | Resultado |
 | :--- | :--- |
 | Datos reales (ago–oct 2026) | **17,623** órdenes auditadas, **0** incumplen las 4 reglas (0.00%) |
-| Prueba negativa (anomalías inyectadas por mí) | **759** anomalías esperadas, **759** detectadas (4.31% del lote) |
+| Prueba negativa (anomalías inyectadas por mí) | **958** anomalías esperadas, **958** detectadas (5.44% del lote) |
 | Quality Gate con umbral de 2.00% | Aprueba el lote real; **detiene el Job** y bloquea `03_gold` en la prueba negativa |
 
-> **Cómo leer el 100% de detección:** las 759 anomalías las inyecté yo con reglas conocidas, por lo que esta prueba demuestra que el motor de reglas y la alerta funcionan. No demuestra que los datos reales estén libres de otros tipos de error que no cubrí.
+> **Cómo leer el 100% de detección:** las 958 anomalías las inyecté yo con reglas conocidas, por lo que esta prueba demuestra que el motor de reglas y la alerta funcionan. No demuestra que los datos reales estén libres de otros tipos de error que no cubrí.
 
 ---
 
