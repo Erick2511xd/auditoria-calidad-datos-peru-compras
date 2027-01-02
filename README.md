@@ -4,7 +4,7 @@ Pipeline de ingeniería y calidad de datos construido en **Databricks (Serverles
 
 El proyecto responde a una pregunta de negocio y cumplimiento público: **¿podemos confiar en los datos abiertos de compras públicas antes de tomar decisiones gerenciales?**
 
-> **Evolución del ecosistema:** este mismo caso también lo reconstruí con **dbt Core, DuckDB, Apache Airflow (probado en local), Docker y GitHub Actions (CI)** en [dbt-medallion-peru-compras](https://github.com/Erick2511xd/dbt-medallion-peru-compras), y como pipeline ETL en Python con pandas, DuckDB y pytest en [ingesta-peru-compras-python](https://github.com/Erick2511xd/ingesta-peru-compras-python).
+> **Evolución del ecosistema:** este mismo caso también lo reconstruí con **dbt Core, DuckDB, Apache Airflow (probado en local), Docker y GitHub Actions (CI)** en [dbt-medallion-peru-compras](https://github.com), y como pipeline ETL en Python con pandas, DuckDB y pytest en [ingesta-peru-compras-python](https://github.com).
 
 ---
 
@@ -55,7 +55,7 @@ Landing (Volume CSV)
 
 ## Fuente de datos y granularidad
 
-* **Portal:** Plataforma Nacional de Datos Abiertos del Perú, conjunto [Órdenes de compra realizadas a través de los Catálogos Electrónicos — Central de Compras](https://www.datosabiertos.gob.pe/dataset/%C3%B3rdenes-de-compra-realizadas-trav%C3%A9s-de-los-cat%C3%A1logos-electr%C3%B3nicos-central-de-compras) (PERÚ COMPRAS).
+* **Portal:** Plataforma Nacional de Datos Abiertos del Perú, conjunto [Órdenes de compra realizadas a través de los Catálogos Electrónicos — Central de Compras](https://datosabiertos.gob.pe) (PERÚ COMPRAS).
 * **Período:** corte de 3 meses (agosto a octubre de 2026), tres archivos mensuales.
 * **Volumen:** 17,623 registros.
 * **Granularidad (verificada):** una fila por orden electrónica. El conteo de filas (17,623) coincide con el de `ORDEN_ELECTRONICA` distintas (17,623), por lo que cada orden aparece una sola vez. Cada fila trae entidad compradora, proveedor, montos (`SUB_TOTAL`, `IGV`, `TOTAL`) y fechas de formalización y último estado.
@@ -77,7 +77,8 @@ auditoria-calidad-datos-peru-compras/
 │   ├── 03_email_alert_databricks.png     # Alerta por correo
 │   ├── 04_quality_gate_error_detail.png  # Detalle del ValueError (umbral 2%)
 │   ├── 05_job_run_failed_gate.png        # 04_controls falla y 03_gold queda omitido
-│   └── 06_job_schedule_config.png        # Configuración del Job, schedule y notificaciones
+│   ├── 06_job_schedule_config.png        # Configuración del Job, schedule y notificaciones
+│   └── 07_gold_quarantine_dashboard.png  # Scorecard visual de cuarentena por regla
 ├── Auditoria_Calidad_Datos_Medallion.ipynb   # Versión 1 (monolítica), conservada como referencia
 └── README.md
 ```
@@ -115,12 +116,12 @@ El parámetro `sufijo_entorno` define **qué tabla de cuarentena evalúa el Qual
 ![Configuración del Job](images/06_job_schedule_config.png)
 
 ### 2. Corrida con datos reales
-Sobre los 17,623 registros reales, 0 quedan en cuarentena (0.00%). El gate aprueba y `03_gold` se ejecuta.
+Sobre los 17,623 registros reales, 0 quedan en cuarentena (0.00%). El gate aprueba y `03_gold` se ejecuta (duración total: **1m 22s**).
 
 ![Corrida exitosa](images/01_job_architecture_schedule.png)
 
 ### 3. Prueba negativa (`sufijo_entorno = _test`)
-Con las 958 anomalías inyectadas (RUC inválidos, montos negativos y fechas incoherentes; 5.44% del lote), la tasa supera el umbral de 2.00%. `04_controls` lanza un `ValueError`, `03_gold` queda en `Upstream failed` y llega el correo de alerta.
+Con las 958 anomalías inyectadas (RUC inválidos, montos negativos, fechas incoherentes y órdenes duplicadas; **5.44%** del lote), la tasa supera el umbral de 2.00%. `04_controls` lanza un `ValueError`, `03_gold` queda en `Upstream failed` y llega el correo de alerta.
 
 ![Grafo de bloqueo](images/05_job_run_failed_gate.png)
 
@@ -132,17 +133,27 @@ Con las 958 anomalías inyectadas (RUC inválidos, montos negativos y fechas inc
 
 ![Historial de corridas](images/02_job_runs_history.png)
 
+### 4. Scorecard de cuarentena por regla
+Desglose de las **1,438 infracciones acumuladas** sobre los 958 registros únicos aislados en `quarantine_peru_compras_test` (un mismo registro puede incumplir más de una regla simultáneamente):
+* `INCONSISTENCIA_FINANCIERA`: **472**
+* `RUC_PROVEEDOR_INVALIDO`: **381**
+* `FECHA_INCONSISTENTE`: **293**
+* `ORDEN_DUPLICADA_O_NULA`: **292**
+
+![Cuarentena por regla](images/07_gold_quarantine_dashboard.png)
+
 ---
 
 ## Decisiones de diseño y limitaciones
 
 * **La programación diaria es una simulación y está pausada.** Los archivos son un corte histórico fijo; cada corrida procesaría los mismos datos. Dejé el schedule configurado para demostrar la orquestación y lo pausé para no ejecutar el Job sin necesidad. Las corridas que muestro las lancé manualmente.
-* **Umbral del Quality Gate (2.00%).** Es un valor inicial que elegí entre lo observado: 0.00% en datos reales y 4.31% en la prueba negativa. No proviene de un estándar. En un uso real se acordaría con el área usuaria.
+* **Umbral del Quality Gate (2.00%).** Es un valor inicial que elegí entre lo observado: 0.00% en datos reales y **5.44%** en la prueba negativa. No proviene de un estándar. En un uso real se acordaría con el área usuaria.
 * **El gate nunca se disparó con datos reales.** La fuente real tuvo 0% de cuarentena; el bloqueo solo se comprobó con anomalías inyectadas.
 * **Tolerancia de redondeo (S/ 0.10).** Medí la mayor diferencia `|SUB_TOTAL + IGV − TOTAL|` en los 17,623 registros: **9.3 × 10⁻¹⁰** (ruido de coma flotante, o sea cero a nivel de céntimo). Mantengo S/ 0.10 como margen conservador ante futuros cortes que pudieran traer redondeos distintos; con esta fuente podría bajarse a S/ 0.01 sin generar falsos positivos.
 * **Validación sintáctica de RUC.** Valida longitud y prefijos (`10`/`20`) con regex. No calcula el dígito verificador (módulo 11) ni consulta el padrón de SUNAT.
-* **Sin prueba de duplicados.** La prueba negativa inyecta RUC, montos y fechas; no inyecta órdenes duplicadas, así que la regla de unicidad no se probó con casos negativos.
 * **Carga completa.** No es incremental (ver decisiones arquitectónicas).
+
+
 
 ---
 
