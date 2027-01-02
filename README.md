@@ -120,7 +120,7 @@ Sobre los 17,623 registros reales, 0 quedan en cuarentena (0.00%). El gate aprue
 ![Corrida exitosa](images/01_job_architecture_schedule.png)
 
 ### 3. Prueba negativa (`sufijo_entorno = _test`)
-Con las 759 anomalías inyectadas (RUC inválidos, montos negativos y fechas incoherentes; 4.31% del lote), la tasa supera el umbral de 2.00%. `04_controls` lanza un `ValueError`, `03_gold` queda en `Upstream failed` y llega el correo de alerta.
+Con las 958 anomalías inyectadas (RUC inválidos, montos negativos y fechas incoherentes; 5.44% del lote), la tasa supera el umbral de 2.00%. `04_controls` lanza un `ValueError`, `03_gold` queda en `Upstream failed` y llega el correo de alerta.
 
 ![Grafo de bloqueo](images/05_job_run_failed_gate.png)
 
