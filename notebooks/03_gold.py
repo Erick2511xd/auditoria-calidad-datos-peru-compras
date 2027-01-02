@@ -41,8 +41,8 @@ gold_test.write.format("delta").mode("overwrite").option("overwriteSchema", "tru
 
 # 4) Gobierno de Datos y Metadatos en Unity Catalog
 tablas = {
-    "silver_peru_compras": "Capa Silver (producción): órdenes de compra reales de PERÚ COMPRAS (ago a oct 2026) que cumplen las reglas de calidad.",
-    "quarantine_peru_compras": "Capa Quarantine (producción): órdenes reales observadas, con la lista de reglas incumplidas para auditoría y RCA.",
+    "silver_peru_compras": "Capa Silver (datos reales): órdenes de compra reales de PERÚ COMPRAS (ago a oct 2026) que cumplen las reglas de calidad.",
+    "quarantine_peru_compras": "Capa Quarantine (datos reales): órdenes reales observadas, con la lista de reglas incumplidas para auditoría y RCA.",
     "gold_resumen_calidad_peru_compras": "Capa Gold: resumen de la corrida real (registros auditados, aprobados y observados).",
     "gold_scorecard_calidad_peru_compras": "Capa Gold: frecuencia y monto en soles por tipo de anomalía detectada en los datos reales.",
     "silver_peru_compras_test": "PRUEBA NEGATIVA: Silver generado con anomalías inyectadas a propósito. No usar como dato real.",
