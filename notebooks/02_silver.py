@@ -89,6 +89,15 @@ df_cuarentena_test = df_auditado.filter(F.size("motivos_rechazo") > 0).drop(*(co
 df_silver_test.write.format("delta").mode("overwrite").option("overwriteSchema", "true").saveAsTable("workspace.default.silver_peru_compras_test")
 df_cuarentena_test.write.format("delta").mode("overwrite").option("overwriteSchema", "true").saveAsTable("workspace.default.quarantine_peru_compras_test")
 
+# Métrica de detección: registros inyectados esperados vs. detectados en cuarentena
+esperados = (
+    df_base_test.filter(
+        (F.col("seq_id") % 50 == 0) | (F.col("seq_id") % 65 == 0) |
+        (F.col("seq_id") % 80 == 0) | (F.col("seq_id") % 100 == 0) |
+        (F.col("seq_id") % 120 == 0)
+    ).count() + df_duplicados_test.count()
+)
+
 print(f"Datos reales -> Silver: {df_silver.count()} | Quarantine: {df_cuarentena.count()}")
 print(f"Prueba Negativa -> Silver_test: {df_silver_test.count()} | Quarantine_test: {df_cuarentena_test.count()}")
-
+print(f"Inyectados esperados: {esperados} | Detectados: {df_cuarentena_test.count()}")
