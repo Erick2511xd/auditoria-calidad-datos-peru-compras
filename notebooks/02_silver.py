@@ -60,20 +60,25 @@ df_cuarentena.write.format("delta").mode("overwrite").option("overwriteSchema", 
 
 # ---------- PRUEBA NEGATIVA: tablas separadas con sufijo _test ----------
 ventana_secuencial = Window.orderBy("ORDEN_ELECTRONICA")
-df_test_negativo = (
+df_base_test = (
     df.withColumn("seq_id", F.row_number().over(ventana_secuencial))
     .withColumn("TOTAL_REAL", F.col("TOTAL").cast("double"))
+    # 1. RUC proveedor inválido (~352 filas)
     .withColumn("RUC_PROVEEDOR", F.when(F.col("seq_id") % 50 == 0, F.lit("99900011122")).otherwise(F.col("RUC_PROVEEDOR")))
+    # 2. Total negativo (~271 filas -> dispara INCONSISTENCIA_FINANCIERA)
     .withColumn("TOTAL", F.when(F.col("seq_id") % 65 == 0, F.lit("-120.00")).otherwise(F.col("TOTAL")))
+    # 3. Fecha último estado menor a formalización (~220 filas -> dispara FECHA_INCONSISTENTE)
     .withColumn("FECHA_ULTIMO_ESTADO", F.when(F.col("seq_id") % 80 == 0, F.lit("2020-01-01")).otherwise(F.col("FECHA_ULTIMO_ESTADO")))
+    # 4. Descuadre de IGV (~176 filas -> también dispara INCONSISTENCIA_FINANCIERA sin tocar TOTAL)
+    .withColumn(
+        "IGV",
+        F.when(
+            (F.col("seq_id") % 100 == 0) & (F.col("seq_id") % 65 != 0),
+            (F.col("IGV").cast("double") + 50.0).cast("string")
+        ).otherwise(F.col("IGV"))
+    )
 )
 
-df_auditado = evaluar_calidad(df_test_negativo)
-df_silver_test = construir_silver(df_auditado, extra_drop=["seq_id", "TOTAL_REAL"])
-df_cuarentena_test = df_auditado.filter(F.size("motivos_rechazo") > 0).drop(*(columnas_auxiliares + ["seq_id"]))
-
-df_silver_test.write.format("delta").mode("overwrite").option("overwriteSchema", "true").saveAsTable("workspace.default.silver_peru_compras_test")
-df_cuarentena_test.write.format("delta").mode("overwrite").option("overwriteSchema", "true").saveAsTable("workspace.default.quarantine_peru_compras_test")
-
-print(f"Producción -> Silver: {df_silver.count()} | Quarantine: {df_cuarentena.count()}")
-print(f"Prueba Negativa -> Silver_test: {df_silver_test.count()} | Quarantine_test: {df_cuarentena_test.count()}")
+# 5. Órdenes duplicadas (~146 filas originales + 146 copias = ~292 filas -> dispara ORDEN_DUPLICADA_O_NULA)
+df_duplicados_test = df_base_test.filter(F.col("seq_id") % 120 == 0)
+df_test_negativo = df_base_test.unionByName(df_duplicados_test)
