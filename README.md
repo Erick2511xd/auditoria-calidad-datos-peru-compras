@@ -79,7 +79,7 @@ auditoria-calidad-datos-peru-compras/
 │   ├── 04_quality_gate_error_detail.png  # Detalle del ValueError (umbral 2%)
 │   ├── 05_job_run_failed_gate.png        # 04_controls falla y 03_gold queda omitido
 │   ├── 06_job_schedule_config.png        # Configuración del Job, schedule y notificaciones
-│   └── 07_dashboard_cuarentena_test.png  # Cuarentena por regla (prueba con anomalías inyectadas)
+│   ├── 07_dashboard_cuarentena_test.png  # Cuarentena por regla (prueba con anomalías inyectadas)
 │   └── 08_arquitectura_pipeline.png      # Diagrama de la arquitectura
 ├── Auditoria_Calidad_Datos_Medallion.ipynb  # Versión 1 (monolítica, 759 anomalías), conservada como referencia histórica
 └── README.md
