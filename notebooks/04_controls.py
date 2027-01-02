@@ -1,5 +1,6 @@
 # Databricks notebook source
-# Parámetro del Job: dejar vacío "" para los datos reales, o poner "_test" para probar la alerta con las anomalías inyectadasdbutils.widgets.text("sufijo_entorno", "", "Sufijo de entorno (_test o vacío)")
+# Parámetro del Job: dejar vacío "" para los datos reales, o poner "_test" para probar la alerta con las anomalías inyectadas
+dbutils.widgets.text("sufijo_entorno", "", "Sufijo de entorno (_test o vacío)")
 sufijo = dbutils.widgets.get("sufijo_entorno")
 
 tabla_bronze = "workspace.default.bronze_peru_compras"
@@ -11,8 +12,8 @@ total_cuarentena = spark.table(tabla_quarantine).count()
 tasa_error = (total_cuarentena / total_auditados) * 100 if total_auditados > 0 else 0
 UMBRAL_MAXIMO = 2.0  # Tolerancia máxima permitida: 2.0%
 
-modo = "PRUEBA NEGATIVA (_test)" if sufijo == "_test" else "PRODUCCIÓN (Datos Reales)"
 modo = "PRUEBA NEGATIVA (_test)" if sufijo == "_test" else "DATOS REALES"
+print(f"=== QUALITY GATE | Modo: {modo} ===")
 print(f"Total auditados: {total_auditados} | En cuarentena ({tabla_quarantine}): {total_cuarentena}")
 print(f"Tasa de error detectada: {tasa_error:.2f}% | Umbral máximo permitido: {UMBRAL_MAXIMO:.2f}%")
 
