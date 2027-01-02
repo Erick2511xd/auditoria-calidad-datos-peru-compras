@@ -4,7 +4,7 @@ Pipeline de ingeniería y calidad de datos construido en **Databricks (Serverles
 
 El proyecto responde a una pregunta de negocio y cumplimiento público: **¿podemos confiar en los datos abiertos de compras públicas antes de tomar decisiones gerenciales?**
 
-> **Evolución del ecosistema:** este mismo caso también lo reconstruí con **dbt Core, DuckDB, Apache Airflow (probado en local), Docker y GitHub Actions (CI)** en [dbt-medallion-peru-compras](https://github.com), y como pipeline ETL en Python con pandas, DuckDB y pytest en [ingesta-peru-compras-python](https://github.com).
+> **Evolución del ecosistema:** este mismo caso también lo reconstruí con **dbt Core, DuckDB, Apache Airflow (probado en local), Docker y GitHub Actions (CI)** en [dbt-medallion-peru-compras](https://github.com/Erick2511xd/dbt-medallion-peru-compras), y como pipeline ETL en Python con pandas, DuckDB y pytest en [ingesta-peru-compras-python](https://github.com/Erick2511xd/ingesta-peru-compras-python).
 
 ---
 
@@ -55,7 +55,7 @@ Landing (Volume CSV)
 
 ## Fuente de datos y granularidad
 
-* **Portal:** Plataforma Nacional de Datos Abiertos del Perú, conjunto [Órdenes de compra realizadas a través de los Catálogos Electrónicos — Central de Compras](https://datosabiertos.gob.pe) (PERÚ COMPRAS).
+* **Portal:** Plataforma Nacional de Datos Abiertos del Perú, conjunto [Órdenes de compra realizadas a través de los Catálogos Electrónicos — Central de Compras](https://www.datosabiertos.gob.pe/dataset/%C3%B3rdenes-de-compra-realizadas-trav%C3%A9s-de-los-cat%C3%A1logos-electr%C3%B3nicos-central-de-compras) (PERÚ COMPRAS).
 * **Período:** corte de 3 meses (agosto a octubre de 2026), tres archivos mensuales.
 * **Volumen:** 17,623 registros.
 * **Granularidad (verificada):** una fila por orden electrónica. El conteo de filas (17,623) coincide con el de `ORDEN_ELECTRONICA` distintas (17,623), por lo que cada orden aparece una sola vez. Cada fila trae entidad compradora, proveedor, montos (`SUB_TOTAL`, `IGV`, `TOTAL`) y fechas de formalización y último estado.
@@ -152,8 +152,6 @@ Desglose de las **1,438 infracciones acumuladas** sobre los 958 registros único
 * **Tolerancia de redondeo (S/ 0.10).** Medí la mayor diferencia `|SUB_TOTAL + IGV − TOTAL|` en los 17,623 registros: **9.3 × 10⁻¹⁰** (ruido de coma flotante, o sea cero a nivel de céntimo). Mantengo S/ 0.10 como margen conservador ante futuros cortes que pudieran traer redondeos distintos; con esta fuente podría bajarse a S/ 0.01 sin generar falsos positivos.
 * **Validación sintáctica de RUC.** Valida longitud y prefijos (`10`/`20`) con regex. No calcula el dígito verificador (módulo 11) ni consulta el padrón de SUNAT.
 * **Carga completa.** No es incremental (ver decisiones arquitectónicas).
-
-
 
 ---
 
