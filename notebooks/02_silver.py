@@ -82,3 +82,13 @@ df_base_test = (
 # 5. Órdenes duplicadas (~146 filas originales + 146 copias = ~292 filas -> dispara ORDEN_DUPLICADA_O_NULA)
 df_duplicados_test = df_base_test.filter(F.col("seq_id") % 120 == 0)
 df_test_negativo = df_base_test.unionByName(df_duplicados_test)
+df_auditado = evaluar_calidad(df_test_negativo)
+df_silver_test = construir_silver(df_auditado, extra_drop=["seq_id", "TOTAL_REAL"])
+df_cuarentena_test = df_auditado.filter(F.size("motivos_rechazo") > 0).drop(*(columnas_auxiliares + ["seq_id"]))
+
+df_silver_test.write.format("delta").mode("overwrite").option("overwriteSchema", "true").saveAsTable("workspace.default.silver_peru_compras_test")
+df_cuarentena_test.write.format("delta").mode("overwrite").option("overwriteSchema", "true").saveAsTable("workspace.default.quarantine_peru_compras_test")
+
+print(f"Producción -> Silver: {df_silver.count()} | Quarantine: {df_cuarentena.count()}")
+print(f"Prueba Negativa -> Silver_test: {df_silver_test.count()} | Quarantine_test: {df_cuarentena_test.count()}")
+
