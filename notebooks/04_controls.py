@@ -1,5 +1,5 @@
 # Databricks notebook source
-# Parámetro del Job: dejar vacío "" para producción, o poner "_test" para probar la alerta con las 759 anomalías
+# Parámetro del Job: dejar vacío "" para producción, o poner "_test" para probar la alerta con las 958 anomalías
 dbutils.widgets.text("sufijo_entorno", "", "Sufijo de entorno (_test o vacío)")
 sufijo = dbutils.widgets.get("sufijo_entorno")
 
