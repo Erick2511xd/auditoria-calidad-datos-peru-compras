@@ -22,25 +22,7 @@ El proyecto responde a una pregunta de negocio y cumplimiento público: **¿pode
 
 ## Arquitectura del Pipeline
 
-```mermaid
-%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Arial, Helvetica, sans-serif", "fontSize": "15px"}, "flowchart": {"padding": 20, "nodeSpacing": 40, "rankSpacing": 50}}}%%
-flowchart LR
-    A[("CSV PERÚ COMPRAS<br/>17,623 órdenes")] --> B["01 Bronze<br/>datos crudos"]
-    B --> C["02 Silver<br/>4 reglas de calidad"]
-    C -->|cumplen| D[("Silver<br/>registros válidos")]
-    C -->|incumplen| E[("Quarantine<br/>motivos_rechazo")]
-    D --> F{"04 Quality Gate<br/>¿cuarentena > 2%?"}
-    E --> F
-    F -->|No| G["03 Gold<br/>scorecard"]
-    F -->|Sí| H["Job falla<br/>Gold omitido<br/>alerta por correo"]
-
-    classDef ok fill:#d1fae5,stroke:#059669,color:#064e3b
-    classDef bad fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
-    classDef gate fill:#fef3c7,stroke:#d97706,color:#78350f
-    class G,D ok
-    class H,E bad
-    class F gate
-```
+![Arquitectura del pipeline: CSV → Bronze → Silver / Quarantine → Quality Gate → Gold](images/08_arquitectura_pipeline.png)
 ```text
 Landing (Volume CSV)
        │
