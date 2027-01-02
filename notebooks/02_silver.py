@@ -50,7 +50,7 @@ def construir_silver(df_aud, extra_drop=[]):
         .drop(*(columnas_auxiliares + ["motivos_rechazo"] + extra_drop))
     )
 
-# ---------- PRODUCCIÓN: datos 100% reales ----------
+# ---------- DATOS REALES ----------
 df_auditoria_real = evaluar_calidad(df)
 df_silver = construir_silver(df_auditoria_real)
 df_cuarentena = df_auditoria_real.filter(F.size("motivos_rechazo") > 0).drop(*columnas_auxiliares)
@@ -89,6 +89,6 @@ df_cuarentena_test = df_auditado.filter(F.size("motivos_rechazo") > 0).drop(*(co
 df_silver_test.write.format("delta").mode("overwrite").option("overwriteSchema", "true").saveAsTable("workspace.default.silver_peru_compras_test")
 df_cuarentena_test.write.format("delta").mode("overwrite").option("overwriteSchema", "true").saveAsTable("workspace.default.quarantine_peru_compras_test")
 
-print(f"Producción -> Silver: {df_silver.count()} | Quarantine: {df_cuarentena.count()}")
+print(f"Datos reales -> Silver: {df_silver.count()} | Quarantine: {df_cuarentena.count()}")
 print(f"Prueba Negativa -> Silver_test: {df_silver_test.count()} | Quarantine_test: {df_cuarentena_test.count()}")
 
